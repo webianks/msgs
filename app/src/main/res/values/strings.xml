@@ -48,4 +48,19 @@
         <item quantity="other">Restored %1$d messages</item>
     </plurals>
     <string name="backup_failed">Something went wrong: %1$s</string>
+
+    <string name="back">Back</string>
+    <string name="more_options">More options</string>
+    <string name="clear">Clear</string>
+    <string name="close_search">Close search</string>
+    <string name="no_results">No matching conversations</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="new_message_subtitle">Send a text to any number</string>
+    <string name="character_count">Length: %1$d</string>
+    <plurals name="unread_conversations">
+        <item quantity="one">%1$d unread conversation</item>
+        <item quantity="other">%1$d unread conversations</item>
+    </plurals>
+    <string name="sms_parts">%1$d SMS</string>
 </resources>

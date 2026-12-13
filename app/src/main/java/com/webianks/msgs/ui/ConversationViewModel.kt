@@ -8,7 +8,9 @@ import com.webianks.msgs.data.Message
 import com.webianks.msgs.data.SmsRepository
 import com.webianks.msgs.notifications.MessageNotifications
 import com.webianks.msgs.sms.SmsSender
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +38,10 @@ class ConversationViewModel(app: Application, state: SavedStateHandle) : Android
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun title(): String = repo.contacts.nameFor(address)
+    /** Contact name once looked up; the number until then. */
+    val title: StateFlow<String> = flow { emit(repo.contacts.nameFor(address)) }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, address)
 
     fun onOpened() {
         MessageNotifications.cancel(getApplication(), threadId)

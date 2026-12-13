@@ -5,61 +5,60 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SearchView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import androidx.core.view.isVisible
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.webianks.msgs.R
-import com.webianks.msgs.data.Conversation
-import com.webianks.msgs.databinding.ActivityMainBinding
 import com.webianks.msgs.sms.DefaultSmsApp
-import kotlinx.coroutines.launch
+import com.webianks.msgs.ui.theme.MsgsTheme
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
 
-    private lateinit var binding: ActivityMainBinding
     private val viewModel: ConversationListViewModel by viewModels()
-    private val adapter = ConversationAdapter(::openConversation, ::confirmDelete)
+    private var isDefault by mutableStateOf(false)
+    private var hasReadSms by mutableStateOf(false)
 
     private val requestRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         refreshState()
+        askForPermissions()
     }
 
     private val requestPermissions =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshState() }
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+            if (granted[Manifest.permission.READ_CONTACTS] == true) viewModel.onContactsPermissionGranted()
+            refreshState()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-        setSupportActionBar(binding.toolbar)
+        refreshState()
 
-        binding.appBar.padForSystemBars(top = true)
-        binding.list.padForSystemBars(bottom = true)
-        binding.fab.padForSystemBarsAsMargin()
-        binding.list.adapter = adapter
-
-        binding.fab.setOnClickListener { startActivity(Intent(this, NewMessageActivity::class.java)) }
-        binding.defaultBannerButton.setOnClickListener { askForDefaultRole() }
-        binding.permissionButton.setOnClickListener { askForPermissions() }
-
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.conversations.collect { list ->
-                    binding.progress.isVisible = list == null && hasReadSms()
-                    adapter.submitList(list.orEmpty())
-                    binding.empty.isVisible = list != null && list.isEmpty() && hasReadSms()
-                }
+        setContent {
+            MsgsTheme {
+                val conversations by viewModel.conversations.collectAsStateWithLifecycle()
+                val query by viewModel.query.collectAsStateWithLifecycle()
+                ConversationListScreen(
+                    state = ListScreenState(conversations, query, isDefault, hasReadSms),
+                    onQueryChange = viewModel::setQuery,
+                    onOpen = { startActivity(ConversationActivity.intent(this, it.threadId, it.address)) },
+                    onDelete = {
+                        if (isDefault) viewModel.deleteThread(it.threadId)
+                        else Toast.makeText(this, R.string.needs_default_app, Toast.LENGTH_LONG).show()
+                    },
+                    onNewMessage = { startActivity(Intent(this, NewMessageActivity::class.java)) },
+                    onBackup = { startActivity(Intent(this, BackupActivity::class.java)) },
+                    onSetDefault = ::askForDefaultRole,
+                    onGrantPermission = ::askForPermissions,
+                )
             }
         }
 
@@ -74,14 +73,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshState() {
-        val readSms = hasReadSms()
-        viewModel.onPermissionsChanged(readSms)
-        binding.defaultBanner.isVisible = !DefaultSmsApp.isDefault(this)
-        binding.permissionGroup.isVisible = !readSms
+        isDefault = DefaultSmsApp.isDefault(this)
+        hasReadSms = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) ==
+            PackageManager.PERMISSION_GRANTED
+        viewModel.onPermissionsChanged(hasReadSms)
     }
-
-    private fun hasReadSms() =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
 
     private fun askForDefaultRole() {
         val intent = DefaultSmsApp.requestIntent(this)
@@ -97,46 +93,5 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (wanted.isNotEmpty()) requestPermissions.launch(wanted.toTypedArray())
-    }
-
-    private fun openConversation(c: Conversation) {
-        startActivity(ConversationActivity.intent(this, c.threadId, c.address))
-    }
-
-    private fun confirmDelete(c: Conversation) {
-        if (!DefaultSmsApp.isDefault(this)) {
-            showNeedsDefault()
-            return
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.delete_conversation_title)
-            .setMessage(getString(R.string.delete_conversation_message, c.displayName))
-            .setPositiveButton(R.string.delete) { _, _ -> viewModel.deleteThread(c.threadId) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun showNeedsDefault() {
-        MaterialAlertDialogBuilder(this)
-            .setMessage(R.string.needs_default_app)
-            .setPositiveButton(R.string.set_default) { _, _ -> askForDefaultRole() }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.main, menu)
-        val searchView = menu.findItem(R.id.action_search).actionView as SearchView
-        searchView.queryHint = getString(R.string.search_hint)
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String) = true.also { viewModel.setQuery(query) }
-            override fun onQueryTextChange(newText: String) = true.also { viewModel.setQuery(newText) }
-        })
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
-        R.id.action_backup -> true.also { startActivity(Intent(this, BackupActivity::class.java)) }
-        else -> super.onOptionsItemSelected(item)
     }
 }

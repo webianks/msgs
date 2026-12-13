@@ -27,4 +27,5 @@ data class Conversation(
     val unreadCount: Int,
     val lastIsOutgoing: Boolean,
     val displayName: String = address,
+    val lastMessageId: Long = 0,
 )

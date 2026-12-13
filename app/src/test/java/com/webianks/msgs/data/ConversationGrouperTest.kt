@@ -51,4 +51,17 @@ class ConversationGrouperTest {
     fun `empty input gives empty list`() {
         assertTrue(ConversationGrouper.group(emptyList()).isEmpty())
     }
+
+    @Test
+    fun `messages read in the app before the read mark are not unread`() {
+        val messages = listOf(msg(1, 10, 100, read = false), msg(2, 10, 200, read = false))
+        assertEquals(1, ConversationGrouper.group(messages, readUpTo = mapOf(10L to 150L))[0].unreadCount)
+        assertEquals(0, ConversationGrouper.group(messages, readUpTo = mapOf(10L to 200L))[0].unreadCount)
+    }
+
+    @Test
+    fun `latest message id is kept for snippet lookup`() {
+        val result = ConversationGrouper.group(listOf(msg(7, 10, 100), msg(9, 10, 300), msg(8, 10, 200)))
+        assertEquals(9L, result[0].lastMessageId)
+    }
 }

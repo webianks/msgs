@@ -6,17 +6,24 @@ package com.webianks.msgs.data
  */
 object ConversationGrouper {
 
-    fun group(messages: List<Message>): List<Conversation> =
+    /**
+     * @param readUpTo per-thread time up to which the user has read the conversation in this app;
+     *   incoming messages at or before it count as read even if the provider still says unread
+     *   (the provider can only be written to by the default SMS app).
+     */
+    fun group(messages: List<Message>, readUpTo: Map<Long, Long> = emptyMap()): List<Conversation> =
         messages
             .groupBy { it.threadId }
             .map { (threadId, inThread) ->
                 val latest = inThread.maxBy { it.date }
+                val readMark = readUpTo[threadId] ?: Long.MIN_VALUE
                 Conversation(
                     threadId = threadId,
                     address = latest.address,
                     snippet = latest.body,
                     date = latest.date,
-                    unreadCount = inThread.count { it.isIncoming && !it.read },
+                    unreadCount = inThread.count { it.isIncoming && !it.read && it.date > readMark },
+                    lastMessageId = latest.id,
                     lastIsOutgoing = !latest.isIncoming,
                 )
             }

@@ -23,11 +23,12 @@ modernised in 2026 for Android 17 (API 37).
 - Works as the default SMS app: handles `sms:`/`smsto:` links, shared text and "reply with message" from the phone app
 - Delete messages and whole conversations; copy message text
 - Back up all messages to a JSON file anywhere the system file picker reaches (device, SD card, Google Drive…) and restore it
-- Material 3 with dynamic colour, dark theme and edge-to-edge layout
+- Jetpack Compose UI with Material 3 Expressive: expressive motion, shape-morphing buttons, segmented lists, flexible app bars, loading indicators and wavy progress
+- Dynamic colour, dark theme and edge-to-edge layout
 
 # Building
 
-Requirements: Android Studio with JDK 17+ and the Android 17 (API 37) SDK.
+Requirements: Android Studio with JDK 17+ and the Android 17 SDK (platform 37.2, needed by Compose).
 
 ```
 ./gradlew :app:assembleDebug        # build
@@ -39,8 +40,8 @@ this on first launch. Minimum Android version is 10 (API 29).
 
 # Tech
 
-Kotlin (AGP 9 built-in Kotlin), Gradle version catalog, AndroidX (Activity, AppCompat, Lifecycle/ViewModel,
-RecyclerView), Material Components 3, Kotlin coroutines and Flow, view binding. Data is read directly from
+Kotlin (AGP 9 built-in Kotlin), Gradle version catalog, Jetpack Compose with Material 3 Expressive,
+AndroidX Activity and Lifecycle/ViewModel, Kotlin coroutines and Flow. Data is read directly from
 the system SMS provider (`Telephony.Sms`) and kept up to date with a `ContentObserver`.
 
 # Note
