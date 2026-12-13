@@ -1,4 +1,4 @@
-<img src="screens/ic_launcher.png" height="128" width="128" alt="Msgs icon">
+<img src="screens/ic_launcher.png" height="90" width="90" alt="Msgs icon">
 
 # Msgs
 A small SMS app for Android, built on the platform SMS APIs. It started as a demo of Android's SMS
