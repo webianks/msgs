@@ -1,29 +1,43 @@
-[![Android Arsenal](https://img.shields.io/badge/Android%20Arsenal-HatkeMessenger-brightgreen.svg?style=flat)](https://android-arsenal.com/details/3/4991)
-[![Open Source Love](https://badges.frapsoft.com/os/v1/open-source.svg?v=102)](http://www.apache.org/licenses/LICENSE-2.0)
-[![License](https://img.shields.io/badge/License-Apache--2.0-brightgreen.svg)](https://github.com/webianks/msgs/blob/master/LICENCE)
+<img src="screens/ic_launcher.png" height="128" width="128" alt="Msgs icon">
 
 # Msgs
-SMS app for Android, built on the platform SMS APIs.
-
-<img src="https://github.com/webianks/msgs/blob/master/screens/ic_launcher.png" height="128" width="128" >
+A small SMS app for Android, built on the platform SMS APIs. It started as a demo of Android's SMS
+APIs and was modernised in 2026 for Android 17 (API 37), with a Jetpack Compose UI in
+Material 3 Expressive.
 
 # Screens
-<img src="https://github.com/webianks/msgs/blob/master/screens/screen1.png" align="left" height="700" width="400" >
-<img src="https://github.com/webianks/msgs/blob/master/screens/screen2.png"  height="700" width="400" >
 
-# What it does
+| Inbox | Swipe right to archive | Swipe left to delete |
+|:---:|:---:|:---:|
+| <img src="screens/inbox.png" width="260" alt="Inbox"> | <img src="screens/swipeToArchive.png" width="260" alt="Swipe right to archive"> | <img src="screens/swipeToDelete.png" width="260" alt="Swipe left to delete"> |
+| **One-tap code copy** | **Rocket send** | **Archived** |
+| <img src="screens/chatWithCode.png" width="260" alt="Copy a verification code"> | <img src="screens/chatComposer.png" width="260" alt="Floating composer with the rocket send button"> | <img src="screens/archived.png" width="260" alt="Archived conversations"> |
+| **Dark theme** | **Dark chat** | |
+| <img src="screens/inboxDark.png" width="260" alt="Inbox in dark theme"> | <img src="screens/chatDark.png" width="260" alt="Chat in dark theme"> | |
 
-A small SMS app for Android, written in Kotlin. It started as a demo of Android's SMS APIs and was
-modernised in 2026 for Android 17 (API 37).
+All names and messages in the screenshots are made up.
 
+# Features
+
+**Fun bits**
+- **Swipe to archive or delete.** Swipe right to archive (with Undo), swipe left to delete. The action colour fills in and its icon springs up once the swipe passes the threshold. Archived chats live under ⋮ → Archived and come back to the inbox when a new message arrives.
+- **One-tap code copy.** Verification codes (OTPs) are spotted in incoming messages: copy them from a chip under the message or straight from the notification. The copy is marked sensitive so Android hides it from the clipboard preview.
+- **Reply from the notification.** Notifications show the conversation (MessagingStyle) with Reply and Mark as read actions, so you can answer without opening the app.
+- **Rocket send.** The send button springs in, spins and launches when you send.
+- **Block a number.** From the chat menu or by long-pressing a conversation, using the phone's own block list (shared with the Phone app). ⋮ → Blocked numbers opens the system list.
+
+**Messaging**
 - Conversation list with contact names, unread counts and search (names, numbers and message text)
-- Chat view with your sent and received messages, sending status and failed-message indicator
-- Send SMS, including long (multipart) messages; pick recipients from contacts
-- Incoming message notifications with a "Mark as read" action
+- Chat view with grouped bubbles, sending status and a failed-message indicator
+- Send SMS, including long (multipart) messages, with a live SMS-parts counter; pick recipients from contacts
 - Works as the default SMS app: handles `sms:`/`smsto:` links, shared text and "reply with message" from the phone app
 - Delete messages and whole conversations; copy message text
 - Back up all messages to a JSON file anywhere the system file picker reaches (device, SD card, Google Drive…) and restore it
+- Fast start: the last list is cached and shown instantly while the fresh one loads
+
+**Look and feel**
 - Jetpack Compose UI with Material 3 Expressive: expressive motion, shape-morphing buttons, segmented lists, flexible app bars, loading indicators and wavy progress
+- Shape-shifting avatars (Material shapes) with a pastel palette per contact
 - Dynamic colour, dark theme and edge-to-edge layout
 
 # Building
@@ -31,25 +45,33 @@ modernised in 2026 for Android 17 (API 37).
 Requirements: Android Studio with JDK 17+ and the Android 17 SDK (platform 37.2, needed by Compose).
 
 ```
-./gradlew :app:assembleDebug        # build
-./gradlew :app:testDebugUnitTest    # unit tests
+./gradlew :app:assembleDebug              # build
+./gradlew :app:testDebugUnitTest          # unit tests
+./gradlew :app:updateReadmeScreenshots    # re-render the screenshots above into screens/
 ```
 
-Receiving messages, deleting and restoring require the app to be the default SMS app; it asks for
-this on first launch. Minimum Android version is 10 (API 29).
+The screenshots are rendered from the real screens with demo data by
+[Paparazzi](https://github.com/cashapp/paparazzi), so no device or emulator is needed
+(`app/src/test/java/com/webianks/msgs/ui/ReadmeScreenshots.kt`).
+
+Receiving messages, deleting, blocking, replying from a notification and restoring require the app
+to be the default SMS app; it asks for this on first launch. Minimum Android version is 10 (API 29).
 
 # Tech
 
 Kotlin (AGP 9 built-in Kotlin), Gradle version catalog, Jetpack Compose with Material 3 Expressive,
 AndroidX Activity and Lifecycle/ViewModel, Kotlin coroutines and Flow. Data is read directly from
-the system SMS provider (`Telephony.Sms`) and kept up to date with a `ContentObserver`.
+the system SMS provider (`Telephony.Sms`) and kept up to date with a `ContentObserver`. Blocking uses
+`BlockedNumberContract`. Read state and archived conversations are kept on the device, because only
+the default SMS app may write to the provider and it has no archive flag.
 
 # Note
-This is not meant as a full messenger replacement: MMS (pictures, group messages) is not supported yet.
+This is a demo of Android's SMS APIs, not a full messenger replacement: MMS (pictures, group
+messages) is not supported.
 
 # License
 ```
- Copyright 2017 Ramankit Singh
+ Copyright 2017-2026 Ramankit Singh
 
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.

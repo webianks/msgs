@@ -8,3 +8,4 @@
 /captures
 .externalNativeBuild
 .kotlin
+/app/src/test/snapshots

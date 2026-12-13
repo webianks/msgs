@@ -23,7 +23,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -356,6 +356,12 @@ private fun ConversationList(
  * Swipe right to archive (or move back to the inbox), swipe left to delete. The action's colour
  * fills in and its icon springs up once the swipe passes the threshold.
  */
+/**
+ * Screenshot hook: rows listed here are drawn partly swiped, by a fraction of their width
+ * (positive = towards the end, negative = towards the start). Empty in the app.
+ */
+internal val LocalSwipePreview = staticCompositionLocalOf<Map<Long, Float>> { emptyMap() }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SwipeableConversationRow(
@@ -374,6 +380,22 @@ private fun SwipeableConversationRow(
     val swipe = rememberSwipeToDismissBoxState()
     val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
 
+    LocalSwipePreview.current[conversation.threadId]?.let { fraction ->
+        Box(modifier.clip(shapes.shape)) {
+            Row(Modifier.matchParentSize()) {
+                SwipeBackground(
+                    direction = if (fraction > 0) SwipeToDismissBoxValue.StartToEnd else SwipeToDismissBoxValue.EndToStart,
+                    armed = true,
+                    archivedView = archivedView,
+                )
+            }
+            Box(Modifier.graphicsLayer { translationX = fraction * size.width }) {
+                ConversationRow(conversation, shapes, onClick, onLongClick)
+            }
+        }
+        return
+    }
+
     // A delete swipe waits for the dialog; slide back if it was cancelled.
     LaunchedEffect(deletePending) {
         if (!deletePending && swipe.settledValue == SwipeToDismissBoxValue.EndToStart) swipe.reset()
@@ -389,7 +411,13 @@ private fun SwipeableConversationRow(
                 SwipeToDismissBoxValue.Settled -> Unit
             }
         },
-        backgroundContent = { SwipeBackground(swipe, archivedView) },
+        backgroundContent = {
+            SwipeBackground(
+                direction = swipe.dismissDirection,
+                armed = swipe.targetValue != SwipeToDismissBoxValue.Settled,
+                archivedView = archivedView,
+            )
+        },
     ) {
         ConversationRow(
             conversation = conversation,
@@ -402,9 +430,7 @@ private fun SwipeableConversationRow(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RowScope.SwipeBackground(swipe: SwipeToDismissBoxState, archivedView: Boolean) {
-    val direction = swipe.dismissDirection
-    val armed = swipe.targetValue != SwipeToDismissBoxValue.Settled
+private fun RowScope.SwipeBackground(direction: SwipeToDismissBoxValue, armed: Boolean, archivedView: Boolean) {
     val colors = MaterialTheme.colorScheme
     val container by animateColorAsState(
         when {
