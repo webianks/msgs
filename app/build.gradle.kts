@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.paparazzi)
 }
 
 android {
@@ -34,6 +35,7 @@ android {
     }
 }
 
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
@@ -49,4 +51,14 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+}
+
+// README screenshots: renders ReadmeScreenshots (unit tests, Paparazzi) and copies them into screens/.
+// Run ./gradlew :app:updateReadmeScreenshots
+tasks.register<Copy>("updateReadmeScreenshots") {
+    dependsOn("recordPaparazziDebug")
+    from(layout.projectDirectory.dir("src/test/snapshots/images"))
+    include("*ReadmeScreenshots_*.png")
+    rename(".*ReadmeScreenshots_(.*)\\.png", "$1.png")
+    into(rootProject.layout.projectDirectory.dir("screens"))
 }

@@ -119,9 +119,9 @@ fun ConversationScreen(
     blocked: Boolean = false,
     onSetBlocked: (Boolean) -> Unit = {},
     onCopyCode: (String) -> Unit = {},
+    draft: TextFieldState = rememberTextFieldState(),
 ) {
     var confirmBlock by remember { mutableStateOf(false) }
-    val draft = rememberTextFieldState()
     var selected by remember { mutableStateOf<Message?>(null) }
     var confirmDeleteThread by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
