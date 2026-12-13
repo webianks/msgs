@@ -13,16 +13,20 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.withContext
 
 /**
  * All reads and writes to the system SMS provider. Every suspend function runs on [Dispatchers.IO].
  */
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class SmsRepository(context: Context) {
 
     private val appContext = context.applicationContext
     private val resolver = appContext.contentResolver
     val contacts = ContactNames(appContext)
+    private val readMarkers = ReadMarkers.get(appContext)
+    val cache = ConversationCache(appContext)
 
     /** Emits once immediately and again whenever the SMS provider changes. */
     fun changes(): Flow<Unit> = callbackFlow {
@@ -36,23 +40,47 @@ class SmsRepository(context: Context) {
         resolver.registerContentObserver(Telephony.MmsSms.CONTENT_URI, true, observer)
         trySend(Unit)
         awaitClose { resolver.unregisterContentObserver(observer) }
-    }.conflate()
+    }.conflate().debounce(300)
 
     /**
      * One summary per thread, newest first. With a [query], keeps threads whose contact name,
      * number or any message body contains it.
+     *
+     * Without a query only small columns are read for every message; message bodies, which make up
+     * most of the data, are fetched just for the latest message of each conversation.
      */
     suspend fun conversations(query: String? = null): List<Conversation> = withContext(Dispatchers.IO) {
-        val messages = queryMessages(null, null, SORT_DESC)
-        val all = ConversationGrouper.group(messages).map { it.copy(displayName = contacts.nameFor(it.address)) }
+        val readUpTo = readMarkers.marks.value
         val q = query?.trim().orEmpty()
-        if (q.isEmpty()) return@withContext all
-        val bodyHits = messages.filter { it.body.contains(q, ignoreCase = true) }.mapTo(HashSet()) { it.threadId }
-        all.filter {
-            it.threadId in bodyHits ||
-                it.displayName.contains(q, ignoreCase = true) ||
-                it.address.contains(q, ignoreCase = true)
+        if (q.isEmpty()) {
+            val grouped = ConversationGrouper.group(queryMessages(null, null, SORT_DESC, withBody = false), readUpTo)
+            val snippets = bodiesFor(grouped.map { it.lastMessageId })
+            return@withContext grouped.map {
+                it.copy(snippet = snippets[it.lastMessageId].orEmpty(), displayName = contacts.nameFor(it.address))
+            }
         }
+        val messages = queryMessages(null, null, SORT_DESC)
+        val bodyHits = messages.filter { it.body.contains(q, ignoreCase = true) }.mapTo(HashSet()) { it.threadId }
+        ConversationGrouper.group(messages, readUpTo)
+            .map { it.copy(displayName = contacts.nameFor(it.address)) }
+            .filter {
+                it.threadId in bodyHits ||
+                    it.displayName.contains(q, ignoreCase = true) ||
+                    it.address.contains(q, ignoreCase = true)
+            }
+    }
+
+    private fun bodiesFor(ids: List<Long>): Map<Long, String> {
+        val out = HashMap<Long, String>(ids.size)
+        ids.chunked(500).forEach { chunk ->
+            runCatching {
+                resolver.query(
+                    Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms._ID, Telephony.Sms.BODY),
+                    "${Telephony.Sms._ID} IN (${chunk.joinToString(",")})", null, null,
+                )?.use { c -> while (c.moveToNext()) out[c.getLong(0)] = c.getString(1).orEmpty() }
+            }
+        }
+        return out
     }
 
     suspend fun messages(threadId: Long): List<Message> = withContext(Dispatchers.IO) {
@@ -63,7 +91,9 @@ class SmsRepository(context: Context) {
         queryMessages(null, null, SORT_ASC)
     }
 
+    /** Marks a conversation read here, and in the SMS provider too when this is the default SMS app. */
     suspend fun markThreadRead(threadId: Long) = withContext(Dispatchers.IO) {
+        readMarkers.markRead(threadId)
         val values = ContentValues().apply {
             put(Telephony.Sms.READ, 1)
             put(Telephony.Sms.SEEN, 1)
@@ -141,9 +171,13 @@ class SmsRepository(context: Context) {
         runCatching { resolver.update(uri, values, null, null) }
     }
 
-    private fun queryMessages(selection: String?, args: Array<String>?, sort: String): List<Message> {
+    private fun queryMessages(
+        selection: String?, args: Array<String>?, sort: String, withBody: Boolean = true,
+    ): List<Message> {
         val cursor = runCatching {
-            resolver.query(Telephony.Sms.CONTENT_URI, PROJECTION, selection, args, sort)
+            resolver.query(
+                Telephony.Sms.CONTENT_URI, if (withBody) PROJECTION else PROJECTION_NO_BODY, selection, args, sort,
+            )
         }.getOrNull() ?: return emptyList()
         return cursor.use { it.toMessages() }
     }
@@ -152,7 +186,7 @@ class SmsRepository(context: Context) {
         val id = getColumnIndexOrThrow(Telephony.Sms._ID)
         val thread = getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)
         val address = getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
-        val body = getColumnIndexOrThrow(Telephony.Sms.BODY)
+        val body = getColumnIndex(Telephony.Sms.BODY)
         val date = getColumnIndexOrThrow(Telephony.Sms.DATE)
         val type = getColumnIndexOrThrow(Telephony.Sms.TYPE)
         val read = getColumnIndexOrThrow(Telephony.Sms.READ)
@@ -162,7 +196,7 @@ class SmsRepository(context: Context) {
                 id = getLong(id),
                 threadId = getLong(thread),
                 address = getString(address).orEmpty(),
-                body = getString(body).orEmpty(),
+                body = if (body >= 0) getString(body).orEmpty() else "",
                 date = getLong(date),
                 type = getInt(type),
                 read = getInt(read) != 0,
@@ -176,6 +210,7 @@ class SmsRepository(context: Context) {
             Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY,
             Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ,
         )
+        private val PROJECTION_NO_BODY = PROJECTION.filter { it != Telephony.Sms.BODY }.toTypedArray()
         private const val SORT_DESC = "${Telephony.Sms.DATE} DESC"
         private const val SORT_ASC = "${Telephony.Sms.DATE} ASC"
 

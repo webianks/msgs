@@ -1,124 +1,61 @@
 package com.webianks.msgs.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.widget.doAfterTextChanged
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.webianks.msgs.R
-import com.webianks.msgs.data.Message
-import com.webianks.msgs.databinding.ActivityConversationBinding
 import com.webianks.msgs.sms.DefaultSmsApp
-import kotlinx.coroutines.Dispatchers
+import com.webianks.msgs.ui.theme.MsgsTheme
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberCoroutineScope
 
-class ConversationActivity : AppCompatActivity() {
+class ConversationActivity : ComponentActivity() {
 
-    private lateinit var binding: ActivityConversationBinding
     private val viewModel: ConversationViewModel by viewModels()
-    private val adapter = MessageAdapter(::showMessageActions)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        binding = ActivityConversationBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = viewModel.address
-
-        binding.appBar.padForSystemBars(top = true)
-        binding.composer.padForSystemBars(bottom = true, ime = true)
-        binding.list.adapter = adapter
-
-        lifecycleScope.launch {
-            val name = withContext(Dispatchers.IO) { viewModel.title() }
-            supportActionBar?.title = name
-        }
-
-        binding.input.doAfterTextChanged { binding.send.isEnabled = !it.isNullOrBlank() }
-        binding.send.isEnabled = false
-        binding.send.setOnClickListener {
-            val text = binding.input.text?.toString().orEmpty().trim()
-            if (text.isNotEmpty()) {
-                viewModel.send(text)
-                binding.input.text = null
-            }
-        }
-
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    viewModel.messages.collect { list ->
-                        val items = list.orEmpty()
-                        val atBottom = !binding.list.canScrollVertically(1)
-                        adapter.submitList(items) {
-                            if (atBottom && items.isNotEmpty()) binding.list.scrollToPosition(items.lastIndex)
-                        }
-                    }
-                }
-                launch {
-                    viewModel.errors.collect {
-                        Toast.makeText(this@ConversationActivity, R.string.message_failed, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-        }
         viewModel.onOpened()
-    }
 
-    private fun showMessageActions(message: Message) {
-        val actions = arrayOf(getString(R.string.copy_text), getString(R.string.delete))
-        MaterialAlertDialogBuilder(this)
-            .setItems(actions) { _, which ->
-                when (which) {
-                    0 -> copy(message.body)
-                    1 -> if (DefaultSmsApp.isDefault(this)) viewModel.delete(message)
-                    else Toast.makeText(this, R.string.needs_default_app, Toast.LENGTH_LONG).show()
-                }
-            }
-            .show()
-    }
+        setContent {
+            MsgsTheme {
+                val title by viewModel.title.collectAsStateWithLifecycle()
+                val messages by viewModel.messages.collectAsStateWithLifecycle()
+                val snackbar = remember { SnackbarHostState() }
+                val scope = rememberCoroutineScope()
+                val failed = stringResource(R.string.message_failed)
+                val needsDefault = stringResource(R.string.needs_default_app)
 
-    private fun copy(text: String) {
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("message", text))
-    }
+                LaunchedEffect(Unit) { viewModel.errors.collect { snackbar.showSnackbar(failed) } }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.conversation, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
-        android.R.id.home -> true.also { finish() }
-        R.id.action_call -> true.also {
-            startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", viewModel.address, null)))
-        }
-        R.id.action_delete_thread -> true.also {
-            if (!DefaultSmsApp.isDefault(this)) {
-                Toast.makeText(this, R.string.needs_default_app, Toast.LENGTH_LONG).show()
-            } else {
-                MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.delete_conversation_title)
-                    .setMessage(getString(R.string.delete_conversation_message, supportActionBar?.title ?: ""))
-                    .setPositiveButton(R.string.delete) { _, _ -> viewModel.deleteThread { finish() } }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
+                ConversationScreen(
+                    title = title,
+                    messages = messages,
+                    snackbar = snackbar,
+                    canModify = DefaultSmsApp.isDefault(this),
+                    onBack = ::finish,
+                    onCall = {
+                        startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", viewModel.address, null)))
+                    },
+                    onSend = viewModel::send,
+                    onDeleteMessage = viewModel::delete,
+                    onDeleteConversation = { viewModel.deleteThread { finish() } },
+                    onNeedsDefault = { scope.launch { snackbar.showSnackbar(needsDefault) } },
+                )
             }
         }
-        else -> super.onOptionsItemSelected(item)
     }
 
     companion object {

@@ -1,5 +1,4 @@
 <resources>
-    <style name="Theme.Msgs" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/seed</item>
-    </style>
+    <!-- Window theme only; all screens are drawn with Compose (see ui/theme/Theme.kt). -->
+    <style name="Theme.Msgs" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>
