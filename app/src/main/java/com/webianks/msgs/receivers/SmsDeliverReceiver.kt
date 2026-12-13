@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
+import com.webianks.msgs.data.ConversationPrefs
 import com.webianks.msgs.data.SmsRepository
 import com.webianks.msgs.notifications.MessageNotifications
 
@@ -27,7 +28,9 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     val body = pdus.joinToString(separator = "") { it.displayMessageBody.orEmpty() }
                     val sentAt = pdus.first().timestampMillis
                     repo.insertIncoming(address, body, sentAt)
-                    MessageNotifications.showIncoming(context, repo.threadIdFor(address), address, body)
+                    val threadId = repo.threadIdFor(address)
+                    ConversationPrefs.get(context).unarchive(threadId)
+                    MessageNotifications.showIncoming(context, threadId, address, body)
                 }
             } finally {
                 pending.finish()

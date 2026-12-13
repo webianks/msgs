@@ -1,6 +1,35 @@
 package com.webianks.msgs.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,39 +111,91 @@ data class ListScreenState(
     val query: String,
     val isDefaultSmsApp: Boolean,
     val hasSmsPermission: Boolean,
+    val showArchived: Boolean = false,
+    val archivedCount: Int = 0,
+)
+
+/** What the list screen can ask its activity to do. */
+class ListScreenActions(
+    val onQueryChange: (String) -> Unit,
+    val onOpen: (Conversation) -> Unit,
+    /** Returns false when the conversation can't be deleted (not the default SMS app). */
+    val onDelete: (Conversation) -> Boolean,
+    val onArchive: (Conversation, archived: Boolean) -> Unit,
+    val onShowArchived: (Boolean) -> Unit,
+    val onBlock: (Conversation) -> Unit,
+    val onBlockedNumbers: () -> Unit,
+    val onNewMessage: () -> Unit,
+    val onBackup: () -> Unit,
+    val onSetDefault: () -> Unit,
+    val onGrantPermission: () -> Unit,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ConversationListScreen(
-    state: ListScreenState,
-    onQueryChange: (String) -> Unit,
-    onOpen: (Conversation) -> Unit,
-    onDelete: (Conversation) -> Unit,
-    onNewMessage: () -> Unit,
-    onBackup: () -> Unit,
-    onSetDefault: () -> Unit,
-    onGrantPermission: () -> Unit,
-) {
+fun ConversationListScreen(state: ListScreenState, actions: ListScreenActions, snackbar: SnackbarHostState) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<Conversation?>(null) }
+    var toBlock by remember { mutableStateOf<Conversation?>(null) }
+    var sheetFor by remember { mutableStateOf<Conversation?>(null) }
+    // Hidden right away when deletion is confirmed, before the provider catches up.
+    var deleting by remember { mutableStateOf(emptySet<Long>()) }
     val listState = rememberLazyListState()
     val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val unread = state.conversations.orEmpty().count { it.unreadCount > 0 }
+    val scope = rememberCoroutineScope()
+    val archivedText = stringResource(R.string.archived_snackbar)
+    val unarchivedText = stringResource(R.string.unarchived_snackbar)
+    val undoText = stringResource(R.string.undo)
+
+    BackHandler(enabled = state.showArchived && !searching) { actions.onShowArchived(false) }
+
+    // Archive (or move back to the inbox) with an Undo snackbar.
+    val toggleArchive: (Conversation) -> Unit = { conversation ->
+        val archive = !state.showArchived
+        actions.onArchive(conversation, archive)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(
+                message = if (archive) archivedText else unarchivedText,
+                actionLabel = undoText,
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) actions.onArchive(conversation, !archive)
+        }
+    }
+    // Returns true when the confirm dialog is shown.
+    val requestDelete: (Conversation) -> Boolean = { conversation ->
+        if (state.isDefaultSmsApp) {
+            toDelete = conversation
+            true
+        } else {
+            actions.onDelete(conversation)
+            false
+        }
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            AnimatedContent(targetState = searching, label = "topBar") { isSearching ->
-                if (isSearching) {
-                    SearchTopBar(
+            AnimatedContent(targetState = searching to state.showArchived, label = "topBar") { (isSearching, archived) ->
+                when {
+                    isSearching -> SearchTopBar(
                         query = state.query,
-                        onQueryChange = onQueryChange,
-                        onClose = { searching = false; onQueryChange("") },
+                        onQueryChange = actions.onQueryChange,
+                        onClose = { searching = false; actions.onQueryChange("") },
                     )
-                } else {
-                    MediumFlexibleTopAppBar(
+                    archived -> TopAppBar(
+                        navigationIcon = {
+                            IconButton(onClick = { actions.onShowArchived(false) }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                            }
+                        },
+                        title = { Text(stringResource(R.string.archived)) },
+                    )
+                    else -> MediumFlexibleTopAppBar(
                         title = { Text(stringResource(R.string.app_name)) },
                         subtitle = if (unread > 0) {
                             { Text(pluralStringResource(R.plurals.unread_conversations, unread, unread)) }
@@ -123,7 +204,13 @@ fun ConversationListScreen(
                             IconButton(onClick = { searching = true }, enabled = state.hasSmsPermission) {
                                 Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search))
                             }
-                            OverflowMenu(onBackup)
+                            OverflowMenu(
+                                archivedCount = state.archivedCount,
+                                showBlocked = state.isDefaultSmsApp,
+                                onArchived = { actions.onShowArchived(true) },
+                                onBlockedNumbers = actions.onBlockedNumbers,
+                                onBackup = actions.onBackup,
+                            )
                         },
                         scrollBehavior = scrollBehavior,
                     )
@@ -131,12 +218,14 @@ fun ConversationListScreen(
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                text = { Text(stringResource(R.string.label_new_message)) },
-                icon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                onClick = onNewMessage,
-                expanded = fabExpanded,
-            )
+            AnimatedVisibility(!state.showArchived, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(R.string.label_new_message)) },
+                    icon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                    onClick = actions.onNewMessage,
+                    expanded = fabExpanded,
+                )
+            }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -144,36 +233,74 @@ fun ConversationListScreen(
                 !state.hasSmsPermission -> EmptyState(
                     title = stringResource(R.string.permission_needed),
                     action = stringResource(R.string.grant_permission),
-                    onAction = onGrantPermission,
+                    onAction = actions.onGrantPermission,
                 )
                 state.conversations == null -> LoadingIndicator(Modifier.align(Alignment.Center))
                 else -> ConversationList(
-                    conversations = state.conversations,
-                    showDefaultBanner = !state.isDefaultSmsApp && state.query.isEmpty(),
-                    isSearching = state.query.isNotEmpty(),
+                    conversations = state.conversations.filter { it.threadId !in deleting },
+                    showDefaultBanner = !state.isDefaultSmsApp && state.query.isEmpty() && !state.showArchived,
+                    emptyText = stringResource(
+                        when {
+                            state.query.isNotEmpty() -> R.string.no_results
+                            state.showArchived -> R.string.no_archived
+                            else -> R.string.empty_conversations
+                        },
+                    ),
+                    archivedView = state.showArchived,
+                    pendingDelete = toDelete?.threadId,
                     listState = listState,
-                    onOpen = onOpen,
-                    onLongPress = { toDelete = it },
-                    onSetDefault = onSetDefault,
+                    onOpen = actions.onOpen,
+                    onLongPress = { sheetFor = it },
+                    onSwipeArchive = toggleArchive,
+                    onSwipeDelete = requestDelete,
+                    onSetDefault = actions.onSetDefault,
                 )
             }
         }
     }
 
+    sheetFor?.let { conversation ->
+        ConversationActionsSheet(
+            conversation = conversation,
+            archivedView = state.showArchived,
+            canBlock = state.isDefaultSmsApp,
+            onDismiss = { sheetFor = null },
+            onArchive = { sheetFor = null; toggleArchive(conversation) },
+            onBlock = { sheetFor = null; toBlock = conversation },
+            onDelete = { sheetFor = null; requestDelete(conversation) },
+        )
+    }
+
     toDelete?.let { conversation ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
+            icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
             title = { Text(stringResource(R.string.delete_conversation_title)) },
             text = { Text(stringResource(R.string.delete_conversation_message, conversation.displayName)) },
             confirmButton = {
-                TextButton(onClick = { onDelete(conversation); toDelete = null }) {
-                    Text(stringResource(R.string.delete))
-                }
+                TextButton(onClick = {
+                    if (actions.onDelete(conversation)) deleting = deleting + conversation.threadId
+                    toDelete = null
+                }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = {
                 TextButton(onClick = { toDelete = null }) { Text(stringResource(android.R.string.cancel)) }
             },
         )
+    }
+
+    toBlock?.let { conversation ->
+        BlockDialog(
+            name = conversation.displayName,
+            onConfirm = { actions.onBlock(conversation); toBlock = null },
+            onDismiss = { toBlock = null },
+        )
+    }
+
+    // Forget hidden ids once the provider no longer lists them.
+    LaunchedEffect(state.conversations) {
+        val ids = state.conversations.orEmpty().mapTo(HashSet()) { it.threadId }
+        if (deleting.any { it !in ids }) deleting = deleting.filterTo(HashSet()) { it in ids }
     }
 }
 
@@ -182,10 +309,14 @@ fun ConversationListScreen(
 private fun ConversationList(
     conversations: List<Conversation>,
     showDefaultBanner: Boolean,
-    isSearching: Boolean,
+    emptyText: String,
+    archivedView: Boolean,
+    pendingDelete: Long?,
     listState: androidx.compose.foundation.lazy.LazyListState,
     onOpen: (Conversation) -> Unit,
     onLongPress: (Conversation) -> Unit,
+    onSwipeArchive: (Conversation) -> Unit,
+    onSwipeDelete: (Conversation) -> Boolean,
     onSetDefault: () -> Unit,
 ) {
     LazyColumn(
@@ -201,20 +332,109 @@ private fun ConversationList(
         }
         if (conversations.isEmpty()) {
             item(key = "empty") {
-                EmptyState(
-                    title = stringResource(if (isSearching) R.string.no_results else R.string.empty_conversations),
-                    modifier = Modifier.fillParentMaxHeight(0.7f),
-                )
+                EmptyState(title = emptyText, modifier = Modifier.fillParentMaxHeight(0.7f))
             }
         }
         itemsIndexed(conversations, key = { _, c -> c.threadId }) { index, conversation ->
-            ConversationRow(
+            SwipeableConversationRow(
                 conversation = conversation,
                 index = index,
                 count = conversations.size,
+                archivedView = archivedView,
+                deletePending = pendingDelete == conversation.threadId,
                 onClick = { onOpen(conversation) },
                 onLongClick = { onLongPress(conversation) },
+                onArchive = { onSwipeArchive(conversation) },
+                onDelete = { onSwipeDelete(conversation) },
                 modifier = Modifier.animateItem(),
+            )
+        }
+    }
+}
+
+/**
+ * Swipe right to archive (or move back to the inbox), swipe left to delete. The action's colour
+ * fills in and its icon springs up once the swipe passes the threshold.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SwipeableConversationRow(
+    conversation: Conversation,
+    index: Int,
+    count: Int,
+    archivedView: Boolean,
+    deletePending: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onArchive: () -> Unit,
+    onDelete: () -> Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val swipe = rememberSwipeToDismissBoxState()
+    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+
+    // A delete swipe waits for the dialog; slide back if it was cancelled.
+    LaunchedEffect(deletePending) {
+        if (!deletePending && swipe.settledValue == SwipeToDismissBoxValue.EndToStart) swipe.reset()
+    }
+
+    SwipeToDismissBox(
+        state = swipe,
+        modifier = modifier.clip(shapes.shape),
+        onDismiss = { direction ->
+            when (direction) {
+                SwipeToDismissBoxValue.StartToEnd -> onArchive()
+                SwipeToDismissBoxValue.EndToStart -> if (!onDelete()) scope.launch { swipe.reset() }
+                SwipeToDismissBoxValue.Settled -> Unit
+            }
+        },
+        backgroundContent = { SwipeBackground(swipe, archivedView) },
+    ) {
+        ConversationRow(
+            conversation = conversation,
+            shapes = shapes,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RowScope.SwipeBackground(swipe: SwipeToDismissBoxState, archivedView: Boolean) {
+    val direction = swipe.dismissDirection
+    val armed = swipe.targetValue != SwipeToDismissBoxValue.Settled
+    val colors = MaterialTheme.colorScheme
+    val container by animateColorAsState(
+        when {
+            !armed -> colors.surfaceContainerHigh
+            direction == SwipeToDismissBoxValue.EndToStart -> colors.errorContainer
+            else -> colors.tertiaryContainer
+        },
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "swipeColor",
+    )
+    val iconScale by animateFloatAsState(
+        if (armed) 1.25f else 0.85f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "swipeIcon",
+    )
+    val deleting = direction == SwipeToDismissBoxValue.EndToStart
+    Box(
+        Modifier.fillMaxSize().background(container).padding(horizontal = 28.dp),
+        contentAlignment = if (deleting) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        if (direction != SwipeToDismissBoxValue.Settled) {
+            Icon(
+                imageVector = when {
+                    deleting -> Icons.Outlined.Delete
+                    archivedView -> Icons.Outlined.Unarchive
+                    else -> Icons.Outlined.Archive
+                },
+                contentDescription = null,
+                tint = if (deleting) colors.onErrorContainer else colors.onTertiaryContainer,
+                modifier = Modifier.graphicsLayer { scaleX = iconScale; scaleY = iconScale },
             )
         }
     }
@@ -225,8 +445,7 @@ private fun ConversationList(
 @Composable
 private fun ConversationRow(
     conversation: Conversation,
-    index: Int,
-    count: Int,
+    shapes: ListItemShapes,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -237,8 +456,8 @@ private fun ConversationRow(
     SegmentedListItem(
         onClick = onClick,
         onLongClick = onLongClick,
-        onLongClickLabel = stringResource(R.string.delete_conversation),
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        onLongClickLabel = stringResource(R.string.more_options),
+        shapes = shapes,
         modifier = modifier,
         leadingContent = { Avatar(conversation.displayName) },
         trailingContent = {
@@ -269,6 +488,62 @@ private fun ConversationRow(
             fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium,
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ConversationActionsSheet(
+    conversation: Conversation,
+    archivedView: Boolean,
+    canBlock: Boolean,
+    onDismiss: () -> Unit,
+    onArchive: () -> Unit,
+    onBlock: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        ) {
+            Avatar(conversation.displayName, size = 40.dp)
+            Spacer(Modifier.width(16.dp))
+            Text(
+                conversation.displayName,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        ListItem(
+            onClick = onArchive,
+            leadingContent = { Icon(if (archivedView) Icons.Outlined.Unarchive else Icons.Outlined.Archive, null) },
+        ) { Text(stringResource(if (archivedView) R.string.unarchive else R.string.archive)) }
+        if (canBlock) {
+            ListItem(
+                onClick = onBlock,
+                leadingContent = { Icon(Icons.Outlined.Block, null) },
+            ) { Text(stringResource(R.string.block_number, conversation.displayName)) }
+        }
+        ListItem(
+            onClick = onDelete,
+            leadingContent = { Icon(Icons.Outlined.Delete, null) },
+        ) { Text(stringResource(R.string.delete_conversation)) }
+        Spacer(Modifier.padding(bottom = 16.dp))
+    }
+}
+
+/** Confirms adding a number to the phone's block list. Shared by the list and the chat. */
+@Composable
+fun BlockDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Block, contentDescription = null) },
+        title = { Text(stringResource(R.string.block_title, name)) },
+        text = { Text(stringResource(R.string.block_message)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.block)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -336,7 +611,13 @@ private fun SearchTopBar(query: String, onQueryChange: (String) -> Unit, onClose
 }
 
 @Composable
-private fun OverflowMenu(onBackup: () -> Unit) {
+private fun OverflowMenu(
+    archivedCount: Int,
+    showBlocked: Boolean,
+    onArchived: () -> Unit,
+    onBlockedNumbers: () -> Unit,
+    onBackup: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -344,7 +625,23 @@ private fun OverflowMenu(onBackup: () -> Unit) {
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
+                text = { Text(stringResource(R.string.archived)) },
+                leadingIcon = { Icon(Icons.Outlined.Archive, null) },
+                trailingIcon = if (archivedCount > 0) {
+                    { Text(archivedCount.toString(), style = MaterialTheme.typography.labelLarge) }
+                } else null,
+                onClick = { open = false; onArchived() },
+            )
+            if (showBlocked) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.blocked_numbers)) },
+                    leadingIcon = { Icon(Icons.Outlined.Block, null) },
+                    onClick = { open = false; onBlockedNumbers() },
+                )
+            }
+            DropdownMenuItem(
                 text = { Text(stringResource(R.string.backup_title)) },
+                leadingIcon = { Icon(Icons.Outlined.Backup, null) },
                 onClick = { open = false; onBackup() },
             )
         }

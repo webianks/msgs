@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.webianks.msgs.R
+import com.webianks.msgs.receivers.CopyCodeReceiver
+import androidx.compose.ui.platform.LocalContext
 import com.webianks.msgs.sms.DefaultSmsApp
 import com.webianks.msgs.ui.theme.MsgsTheme
 import kotlinx.coroutines.launch
@@ -28,11 +30,14 @@ class ConversationActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         viewModel.onOpened()
+        viewModel.refreshBlocked()
 
         setContent {
             MsgsTheme {
                 val title by viewModel.title.collectAsStateWithLifecycle()
                 val messages by viewModel.messages.collectAsStateWithLifecycle()
+                val blocked by viewModel.blocked.collectAsStateWithLifecycle()
+                val context = LocalContext.current
                 val snackbar = remember { SnackbarHostState() }
                 val scope = rememberCoroutineScope()
                 val failed = stringResource(R.string.message_failed)
@@ -53,6 +58,18 @@ class ConversationActivity : ComponentActivity() {
                     onDeleteMessage = viewModel::delete,
                     onDeleteConversation = { viewModel.deleteThread { finish() } },
                     onNeedsDefault = { scope.launch { snackbar.showSnackbar(needsDefault) } },
+                    blocked = blocked,
+                    onSetBlocked = { block ->
+                        viewModel.setBlocked(block) { ok ->
+                            val text = when {
+                                !ok -> getString(R.string.block_failed)
+                                block -> getString(R.string.blocked_snackbar, title)
+                                else -> getString(R.string.unblocked_snackbar, title)
+                            }
+                            scope.launch { snackbar.showSnackbar(text) }
+                        }
+                    },
+                    onCopyCode = { code -> CopyCodeReceiver.copyCode(context, code) },
                 )
             }
         }

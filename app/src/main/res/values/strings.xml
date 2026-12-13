@@ -63,4 +63,25 @@
         <item quantity="other">%1$d unread conversations</item>
     </plurals>
     <string name="sms_parts">%1$d SMS</string>
+
+    <string name="you">You</string>
+    <string name="action_reply">Reply</string>
+    <string name="action_copy_code">Copy %1$s</string>
+    <string name="code_copied">Code %1$s copied</string>
+    <string name="archive">Archive</string>
+    <string name="unarchive">Move to inbox</string>
+    <string name="archived">Archived</string>
+    <string name="archived_snackbar">Conversation archived</string>
+    <string name="unarchived_snackbar">Moved to inbox</string>
+    <string name="undo">Undo</string>
+    <string name="block_failed">Couldn\'t change the block list</string>
+    <string name="no_archived">No archived conversations</string>
+    <string name="block_number">Block %1$s</string>
+    <string name="unblock_number">Unblock %1$s</string>
+    <string name="block_title">Block %1$s?</string>
+    <string name="block_message">You won\'t get texts or calls from this number. It uses the phone\'s own block list, shared with the Phone app.</string>
+    <string name="block">Block</string>
+    <string name="blocked_snackbar">%1$s blocked</string>
+    <string name="unblocked_snackbar">%1$s unblocked</string>
+    <string name="blocked_numbers">Blocked numbers</string>
 </resources>
