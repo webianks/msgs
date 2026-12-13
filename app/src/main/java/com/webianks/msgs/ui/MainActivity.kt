@@ -11,7 +11,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.webianks.msgs.sms.Blocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
@@ -46,18 +53,46 @@ class MainActivity : ComponentActivity() {
             MsgsTheme {
                 val conversations by viewModel.conversations.collectAsStateWithLifecycle()
                 val query by viewModel.query.collectAsStateWithLifecycle()
+                val showArchived by viewModel.showArchived.collectAsStateWithLifecycle()
+                val archivedCount by viewModel.archivedCount.collectAsStateWithLifecycle()
+                val snackbar = remember { SnackbarHostState() }
+                val scope = rememberCoroutineScope()
                 ConversationListScreen(
-                    state = ListScreenState(conversations, query, isDefault, hasReadSms),
-                    onQueryChange = viewModel::setQuery,
-                    onOpen = { startActivity(ConversationActivity.intent(this, it.threadId, it.address)) },
-                    onDelete = {
-                        if (isDefault) viewModel.deleteThread(it.threadId)
-                        else Toast.makeText(this, R.string.needs_default_app, Toast.LENGTH_LONG).show()
+                    state = ListScreenState(conversations, query, isDefault, hasReadSms, showArchived, archivedCount),
+                    snackbar = snackbar,
+                    actions = remember {
+                        ListScreenActions(
+                            onQueryChange = viewModel::setQuery,
+                            onOpen = { startActivity(ConversationActivity.intent(this, it.threadId, it.address)) },
+                            onDelete = {
+                                if (isDefault) {
+                                    viewModel.deleteThread(it.threadId)
+                                    true
+                                } else {
+                                    Toast.makeText(this, R.string.needs_default_app, Toast.LENGTH_LONG).show()
+                                    false
+                                }
+                            },
+                            onArchive = { c, archived -> viewModel.setArchived(c.threadId, archived) },
+                            onShowArchived = viewModel::setShowArchived,
+                            onBlock = { c ->
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { Blocking.block(this@MainActivity, c.address) }
+                                    snackbar.showSnackbar(
+                                        if (ok) getString(R.string.blocked_snackbar, c.displayName)
+                                        else getString(R.string.block_failed),
+                                    )
+                                }
+                            },
+                            onBlockedNumbers = {
+                                Blocking.manageIntent(this)?.let { runCatching { startActivity(it) } }
+                            },
+                            onNewMessage = { startActivity(Intent(this, NewMessageActivity::class.java)) },
+                            onBackup = { startActivity(Intent(this, BackupActivity::class.java)) },
+                            onSetDefault = ::askForDefaultRole,
+                            onGrantPermission = ::askForPermissions,
+                        )
                     },
-                    onNewMessage = { startActivity(Intent(this, NewMessageActivity::class.java)) },
-                    onBackup = { startActivity(Intent(this, BackupActivity::class.java)) },
-                    onSetDefault = ::askForDefaultRole,
-                    onGrantPermission = ::askForPermissions,
                 )
             }
         }

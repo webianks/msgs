@@ -97,6 +97,14 @@
             android:name=".receivers.MarkReadReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".receivers.ReplyReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".receivers.CopyCodeReceiver"
+            android:exported="false" />
+
         <!-- Required for the default SMS role: "respond via message" from the phone app. -->
         <service
             android:name=".services.HeadlessSmsSendService"

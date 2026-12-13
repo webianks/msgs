@@ -10,6 +10,9 @@ import com.webianks.msgs.notifications.MessageNotifications
 import com.webianks.msgs.sms.SmsSender
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
+import com.webianks.msgs.sms.Blocking
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,6 +45,25 @@ class ConversationViewModel(app: Application, state: SavedStateHandle) : Android
     val title: StateFlow<String> = flow { emit(repo.contacts.nameFor(address)) }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.Eagerly, address)
+
+    private val _blocked = MutableStateFlow(false)
+    /** Whether this number is on the phone's block list (only readable by the default SMS app). */
+    val blocked: StateFlow<Boolean> = _blocked
+
+    fun refreshBlocked() {
+        viewModelScope.launch(Dispatchers.IO) { _blocked.value = Blocking.isBlocked(getApplication(), address) }
+    }
+
+    /** Blocks or unblocks the number; returns false when the block list can't be changed. */
+    fun setBlocked(block: Boolean, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                if (block) Blocking.block(getApplication(), address) else Blocking.unblock(getApplication(), address)
+            }
+            if (ok) _blocked.value = block
+            onResult(ok)
+        }
+    }
 
     fun onOpened() {
         MessageNotifications.cancel(getApplication(), threadId)

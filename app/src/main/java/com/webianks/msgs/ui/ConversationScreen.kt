@@ -96,6 +96,12 @@ import com.webianks.msgs.R
 import com.webianks.msgs.data.Message
 import com.webianks.msgs.ui.components.Avatar
 import java.util.Calendar
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import com.webianks.msgs.sms.OtpDetector
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -110,7 +116,11 @@ fun ConversationScreen(
     onDeleteMessage: (Message) -> Unit,
     onDeleteConversation: () -> Unit,
     onNeedsDefault: () -> Unit,
+    blocked: Boolean = false,
+    onSetBlocked: (Boolean) -> Unit = {},
+    onCopyCode: (String) -> Unit = {},
 ) {
+    var confirmBlock by remember { mutableStateOf(false) }
     val draft = rememberTextFieldState()
     var selected by remember { mutableStateOf<Message?>(null) }
     var confirmDeleteThread by remember { mutableStateOf(false) }
@@ -145,6 +155,20 @@ fun ConversationScreen(
                             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
                         }
                         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(stringResource(if (blocked) R.string.unblock_number else R.string.block_number, title))
+                                },
+                                leadingIcon = { Icon(Icons.Outlined.Block, null) },
+                                onClick = {
+                                    open = false
+                                    when {
+                                        !canModify -> onNeedsDefault()
+                                        blocked -> onSetBlocked(false)
+                                        else -> confirmBlock = true
+                                    }
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.delete_conversation)) },
                                 leadingIcon = { Icon(Icons.Outlined.Delete, null) },
@@ -185,6 +209,7 @@ fun ConversationScreen(
                             is ChatItem.Bubble -> MessageBubble(
                                 item = item,
                                 onLongClick = { selected = item.message },
+                                onCopyCode = onCopyCode,
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -202,6 +227,14 @@ fun ConversationScreen(
                 selected = null
                 if (canModify) onDeleteMessage(message) else onNeedsDefault()
             },
+        )
+    }
+
+    if (confirmBlock) {
+        BlockDialog(
+            name = title,
+            onConfirm = { confirmBlock = false; onSetBlocked(true) },
+            onDismiss = { confirmBlock = false },
         )
     }
 
@@ -287,8 +320,14 @@ private fun DayHeader(millis: Long, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessageBubble(item: ChatItem.Bubble, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun MessageBubble(
+    item: ChatItem.Bubble,
+    onLongClick: () -> Unit,
+    onCopyCode: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val m = item.message
+    val code = remember(m.body) { if (m.isIncoming) OtpDetector.find(m.body) else null }
     val context = LocalContext.current
     val incoming = m.isIncoming
     val big = 24.dp
@@ -328,6 +367,7 @@ private fun MessageBubble(item: ChatItem.Bubble, onLongClick: () -> Unit, modifi
             ) {
                 Text(m.body, color = content, style = MaterialTheme.typography.bodyLarge)
             }
+            if (code != null) CopyCodeChip(code, onCopyCode)
             AnimatedVisibility(!item.joinsBelow || m.isPending || m.isFailed) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -353,6 +393,45 @@ private fun MessageBubble(item: ChatItem.Bubble, onLongClick: () -> Unit, modifi
             }
         }
     }
+}
+
+/** One-tap copy for a verification code found in an incoming message. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CopyCodeChip(code: String, onCopyCode: (String) -> Unit) {
+    var copied by remember(code) { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        if (copied) 1.06f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "chipScale",
+    )
+    LaunchedEffect(copied) {
+        if (copied) { delay(1_500); copied = false }
+    }
+    AssistChip(
+        onClick = { onCopyCode(code); copied = true },
+        label = {
+            Text(
+                if (copied) stringResource(R.string.code_copied, code) else stringResource(R.string.action_copy_code, code),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                contentDescription = null,
+                modifier = Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+        shape = CircleShape,
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+        border = null,
+        modifier = Modifier.padding(top = 4.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+    )
 }
 
 /**
