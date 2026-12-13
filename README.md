@@ -1,59 +1,50 @@
 [![Android Arsenal](https://img.shields.io/badge/Android%20Arsenal-HatkeMessenger-brightgreen.svg?style=flat)](https://android-arsenal.com/details/3/4991)
 [![Open Source Love](https://badges.frapsoft.com/os/v1/open-source.svg?v=102)](http://www.apache.org/licenses/LICENSE-2.0)
-[![License](https://img.shields.io/badge/License-Apache--2.0-brightgreen.svg)](https://github.com/webianks/HatkeMessenger/blob/master/LICENCE)
+[![License](https://img.shields.io/badge/License-Apache--2.0-brightgreen.svg)](https://github.com/webianks/msgs/blob/master/LICENCE)
 
 # Msgs
-SMS App utilising some the sms apis of Android.
+SMS app for Android, built on the platform SMS APIs.
 
-<img src="https://github.com/webianks/HatkeMessenger/blob/master/screens/ic_launcher.png" height="128" width="128" >
+<img src="https://github.com/webianks/msgs/blob/master/screens/ic_launcher.png" height="128" width="128" >
 
 # Screens
-<img src="https://github.com/webianks/HatkeMessenger/blob/master/screens/screen1.png" align="left" height="700" width="400" >
-<img src="https://github.com/webianks/HatkeMessenger/blob/master/screens/screen2.png"  height="700" width="400" >
+<img src="https://github.com/webianks/msgs/blob/master/screens/screen1.png" align="left" height="700" width="400" >
+<img src="https://github.com/webianks/msgs/blob/master/screens/screen2.png"  height="700" width="400" >
 
-# Implementations
-You can find following apis implementation in this project.
+# What it does
 
-<ul>
-<li>SMS Content Provider</li>
-<li>Cursor Loaders</li>
-<li>Services</li>
-<li>Receivers</li>
-<li>Google Drive Api</li>
-<li>Notifications </li>
-</ul>
+A small SMS app for Android, written in Kotlin. It started as a demo of Android's SMS APIs and was
+modernised in 2026 for Android 17 (API 37).
 
-# Features
+- Conversation list with contact names, unread counts and search (names, numbers and message text)
+- Chat view with your sent and received messages, sending status and failed-message indicator
+- Send SMS, including long (multipart) messages; pick recipients from contacts
+- Incoming message notifications with a "Mark as read" action
+- Works as the default SMS app: handles `sms:`/`smsto:` links, shared text and "reply with message" from the phone app
+- Delete messages and whole conversations; copy message text
+- Back up all messages to a JSON file anywhere the system file picker reaches (device, SD card, Google Drive…) and restore it
+- Material 3 with dynamic colour, dark theme and edge-to-edge layout
 
-<ul>
-<li>Send SMS</li>
-<li>Receive SMS with Notification</li>
-<li>Grouped SMS</li>
-<li>Conversational View (Chat View)</li>
-<li>Backup on Google Drive</li>
-<li>Search through all the messages </li>
-<li>Delete Single Message</li>
-</ul>
+# Building
 
-# Libraries Used
+Requirements: Android Studio with JDK 17+ and the Android 17 (API 37) SDK.
 
-<ul>
-<li>Play Services - Drive</li>
-<li>AppCompat-v7</li>
-<li>Design Support Library</li>
-<li>RecyclerView</li>
-<li>Google GSON</li>
-<li>TextDrawable (For Avatars)</li>
-</ul>
+```
+./gradlew :app:assembleDebug        # build
+./gradlew :app:testDebugUnitTest    # unit tests
+```
 
+Receiving messages, deleting and restoring require the app to be the default SMS app; it asks for
+this on first launch. Minimum Android version is 10 (API 29).
 
-# Download
+# Tech
 
-<a href="https://drive.google.com/open?id=0B2iJjTDJnXrWcFNaeXNTSXlGU3c"><img src="https://github.com/webianks/HatkeMessenger/blob/master/screens/download.png" height="74" width="50"></a>
-
+Kotlin (AGP 9 built-in Kotlin), Gradle version catalog, AndroidX (Activity, AppCompat, Lifecycle/ViewModel,
+RecyclerView), Material Components 3, Kotlin coroutines and Flow, view binding. Data is read directly from
+the system SMS provider (`Telephony.Sms`) and kept up to date with a `ContentObserver`.
 
 # Note
-Note that its not a messenger app replacement and It doesn't have any special feature. This project acts as implementation of various sms apis.
+This is not meant as a full messenger replacement: MMS (pictures, group messages) is not supported yet.
 
 # License
 ```

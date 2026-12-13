@@ -1,0 +1,4 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/action_call" android:icon="@drawable/ic_call" android:title="@string/call" app:showAsAction="ifRoom" />
+    <item android:id="@+id/action_delete_thread" android:title="@string/delete_conversation" app:showAsAction="never" />
+</menu>
