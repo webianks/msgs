@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Msgs" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/seed</item>
+    </style>
+</resources>

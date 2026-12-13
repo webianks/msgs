@@ -1,29 +1,51 @@
 <resources>
-
     <string name="app_name">Messages</string>
-    <string name="title">SENDER</string>
-    <string name="content_small">This is the preview of the full SMS. To read more click on the SMS.</string>
-    <string name="title_activity_sms_detailed_view">SmsDetailedView</string>
-    <string name="write_message">Write Message..</string>
-    <string name="settings">Settings</string>
-    <string name="title_activity_settings">Settings</string>
-    <string name="google_drive_backup">Backup Messages</string>
-    <string name="backup_on_drive">Backup all your messages on Google Drive</string>
-    <string name="app_label">Search</string>
-    <string name="search_hint">Search Messages..</string>
+    <string name="label_new_message">New message</string>
     <string name="search">Search</string>
-    <string name="sms_delivered">SMS delivered</string>
-    <string name="sms_not_delivered">SMS not delivered</string>
-    <string name="please_write_number">Please provide a number</string>
-    <string name="please_write_message">Please write some message</string>
-    <string name="cant_send">Can\'t send sms to this contact.</string>
-    <string name="please_wait">Please wait..</string>
-    <string name="restore_backup">Restore Backup</string>
-    <string name="restore_backup_all">Restore all your drive stored sms.</string>
-    <string name="google_drive_restore">Restore Backup</string>
-    <string name="label_new_sms">New SMS</string>
-    <string name="hint_phone">Enter Phone Number</string>
-    <string name="hint_msg">Enter SMS</string>
-    <string name="action_send">Send Sms</string>
+    <string name="search_hint">Search messages</string>
+    <string name="backup_title">Backup &amp; restore</string>
 
+    <string name="not_default_title">Messages isn\'t your default SMS app</string>
+    <string name="not_default_body">You can read and send, but receiving, deleting and restoring need the default SMS app role.</string>
+    <string name="set_default">Set as default</string>
+    <string name="needs_default_app">Set Messages as your default SMS app to do this.</string>
+    <string name="permission_needed">Messages needs permission to read your SMS.</string>
+    <string name="grant_permission">Grant permission</string>
+    <string name="empty_conversations">No conversations</string>
+
+    <string name="snippet_you">You: %1$s</string>
+    <string name="delete">Delete</string>
+    <string name="copy_text">Copy text</string>
+    <string name="call">Call</string>
+    <string name="delete_conversation">Delete conversation</string>
+    <string name="delete_conversation_title">Delete conversation?</string>
+    <string name="delete_conversation_message">All messages with %1$s will be deleted from this phone.</string>
+
+    <string name="write_message">Text message</string>
+    <string name="action_send">Send</string>
+    <string name="hint_recipient">To (phone number)</string>
+    <string name="pick_contact">Pick a contact</string>
+    <string name="please_write_number">Enter a phone number</string>
+    <string name="please_write_message">Write a message</string>
+    <string name="message_failed">Message not sent</string>
+    <string name="status_sending">Sending…</string>
+    <string name="status_failed">Not sent. Long-press to delete.</string>
+
+    <string name="channel_messages">Messages</string>
+    <string name="channel_messages_description">Incoming text messages</string>
+    <string name="action_mark_read">Mark as read</string>
+
+    <string name="backup_intro">Save all your text messages to a file you choose: on this phone, an SD card, or a cloud drive such as Google Drive through the file picker. You can restore the file later on this or another phone.</string>
+    <string name="export_messages">Export messages</string>
+    <string name="import_messages">Restore from file</string>
+    <string name="import_note">Restoring needs Messages to be the default SMS app. Messages already on the phone are skipped.</string>
+    <plurals name="export_done">
+        <item quantity="one">Exported %1$d message</item>
+        <item quantity="other">Exported %1$d messages</item>
+    </plurals>
+    <plurals name="import_done">
+        <item quantity="one">Restored %1$d message</item>
+        <item quantity="other">Restored %1$d messages</item>
+    </plurals>
+    <string name="backup_failed">Something went wrong: %1$s</string>
 </resources>
