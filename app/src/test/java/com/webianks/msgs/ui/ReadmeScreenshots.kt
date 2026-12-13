@@ -39,8 +39,20 @@ class ReadmeScreenshots {
 
     @Test fun chatDark() = shot(dark = true) { Chat(friendChat, "Maya") }
 
+    @Test fun newMessage() = shot {
+        NewMessageScreen(
+            recipient = "+1 555 0101",
+            message = "Movie night at mine on Friday? \uD83C\uDF7F I'll get the snacks.",
+            recipientError = false,
+            messageError = false,
+            sending = false,
+            snackbar = remember { SnackbarHostState() },
+            onRecipientChange = {}, onMessageChange = {}, onPickContact = {}, onSend = {}, onBack = {},
+        )
+    }
+
     private fun shot(dark: Boolean = false, content: @Composable () -> Unit) =
-        paparazzi.snapshot { MsgsTheme(darkTheme = dark) { content() } }
+        paparazzi.snapshot { MsgsTheme(darkTheme = dark, dynamicColor = false) { content() } }
 
     @Composable
     private fun InboxScreen(

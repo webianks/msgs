@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.webianks.msgs.R
+import com.webianks.msgs.ui.theme.appBarColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -58,6 +59,7 @@ fun NewMessageScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
+                colors = appBarColors(),
                 title = { Text(stringResource(R.string.label_new_message)) },
                 subtitle = { Text(stringResource(R.string.new_message_subtitle)) },
                 navigationIcon = {

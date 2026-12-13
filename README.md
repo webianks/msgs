@@ -12,10 +12,10 @@ Material 3 Expressive.
 | <img src="screens/inbox.png" width="260" alt="Inbox"> | <img src="screens/swipeToArchive.png" width="260" alt="Swipe right to archive"> | <img src="screens/swipeToDelete.png" width="260" alt="Swipe left to delete"> |
 | **One-tap code copy** | **Rocket send** | **Archived** |
 | <img src="screens/chatWithCode.png" width="260" alt="Copy a verification code"> | <img src="screens/chatComposer.png" width="260" alt="Floating composer with the rocket send button"> | <img src="screens/archived.png" width="260" alt="Archived conversations"> |
-| **Dark theme** | **Dark chat** | |
-| <img src="screens/inboxDark.png" width="260" alt="Inbox in dark theme"> | <img src="screens/chatDark.png" width="260" alt="Chat in dark theme"> | |
+| **New message** | **Dark theme** | **Dark chat** |
+| <img src="screens/newMessage.png" width="260" alt="New message screen"> | <img src="screens/inboxDark.png" width="260" alt="Inbox in dark theme"> | <img src="screens/chatDark.png" width="260" alt="Chat in dark theme"> |
 
-All names and messages in the screenshots are made up.
+All names and messages in the screenshots are made up. The screenshots use the app's blue fallback colours; on Android 12+ the app takes its colours from your wallpaper.
 
 # Features
 
