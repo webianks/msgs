@@ -4,5 +4,8 @@
 /.idea
 .DS_Store
 /build
+/app/build
 /captures
 .externalNativeBuild
+.kotlin
+/app/src/test/snapshots

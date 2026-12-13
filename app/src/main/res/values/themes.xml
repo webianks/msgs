@@ -1,0 +1,4 @@
+<resources>
+    <!-- Window theme only; all screens are drawn with Compose (see ui/theme/Theme.kt). -->
+    <style name="Theme.Msgs" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
