@@ -93,6 +93,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.webianks.msgs.R
+import com.webianks.msgs.ui.theme.appBarColors
 import com.webianks.msgs.data.Message
 import com.webianks.msgs.ui.components.Avatar
 import java.util.Calendar
@@ -133,6 +134,7 @@ fun ConversationScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = appBarColors(),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))

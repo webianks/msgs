@@ -71,6 +71,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
@@ -101,6 +102,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.webianks.msgs.R
+import com.webianks.msgs.ui.theme.appBarColors
 import com.webianks.msgs.data.Conversation
 import com.webianks.msgs.ui.components.Avatar
 import androidx.compose.runtime.LaunchedEffect
@@ -188,6 +190,7 @@ fun ConversationListScreen(state: ListScreenState, actions: ListScreenActions, s
                         onClose = { searching = false; actions.onQueryChange("") },
                     )
                     archived -> TopAppBar(
+                        colors = appBarColors(),
                         navigationIcon = {
                             IconButton(onClick = { actions.onShowArchived(false) }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -196,6 +199,7 @@ fun ConversationListScreen(state: ListScreenState, actions: ListScreenActions, s
                         title = { Text(stringResource(R.string.archived)) },
                     )
                     else -> MediumFlexibleTopAppBar(
+                        colors = appBarColors(),
                         title = { Text(stringResource(R.string.app_name)) },
                         subtitle = if (unread > 0) {
                             { Text(pluralStringResource(R.plurals.unread_conversations, unread, unread)) }
@@ -224,6 +228,7 @@ fun ConversationListScreen(state: ListScreenState, actions: ListScreenActions, s
                     icon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
                     onClick = actions.onNewMessage,
                     expanded = fabExpanded,
+                    elevation = FloatingActionButtonDefaults.loweredElevation(),
                 )
             }
         },
@@ -606,6 +611,7 @@ private fun SearchTopBar(query: String, onQueryChange: (String) -> Unit, onClose
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     TopAppBar(
+        colors = appBarColors(),
         navigationIcon = {
             IconButton(onClick = onClose) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close_search))
